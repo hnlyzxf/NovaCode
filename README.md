@@ -15,7 +15,7 @@
 
 **[界面展示](#界面展示) · [下载安装](#下载安装) · [快速开始](#快速开始) · [功能特性](#功能特性) · [常见问题](#常见问题) · [开发与构建](#开发与构建)**
 
-[配置管理指南](doc/configuration.md) · [APK 构建指南](doc/github-actions-apk.md) · [Windows 本地构建](doc/android-local-build.md)
+[配置管理指南](doc/configuration.md) · [APK 构建指南](doc/github-actions-apk.md) · [Windows 本地构建](doc/android-local-build.md) · [English](README_EN.md)
 
 </div>
 
