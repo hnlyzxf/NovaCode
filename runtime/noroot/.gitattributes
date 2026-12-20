@@ -1,0 +1,2 @@
+src/main/assets/runtime/bin/* text eol=lf
+src/main/assets/runtime/shell/*.sh text eol=lf

@@ -1,0 +1,418 @@
+#!/usr/bin/env node
+'use strict';
+
+const net = require('node:net');
+const fs = require('node:fs');
+const path = require('node:path');
+const dns = require('node:dns');
+const crypto = require('node:crypto');
+const ZH = String(process.env.NOVACODE_LANG || 'zh').toLowerCase().startsWith('zh');
+const tr = (zh, en) => (ZH ? zh : en);
+
+function getSocketName() {
+  try {
+    const fileVal = fs.readFileSync('/opt/novacode/socket-name', 'utf8').trim();
+    if (fileVal) return fileVal;
+  } catch {}
+  if (process.env.NOVACODE_NATIVE_SOCKET) return process.env.NOVACODE_NATIVE_SOCKET;
+  throw new Error(tr('未找到原生桥接地址', 'Native bridge socket name not found'));
+}
+
+function getBridgeToken() {
+  const token = fs.readFileSync('/opt/novacode/native-bridge.token', 'utf8').trim();
+  if (!/^[0-9a-f]{64}$/.test(token)) {
+    throw new Error(tr('原生桥接凭证无效', 'Invalid native bridge token'));
+  }
+  return token;
+}
+
+function hmacHex(secret, message) {
+  return crypto.createHmac('sha256', secret).update(message, 'utf8').digest('hex');
+}
+
+function timingSafeHexEqual(expected, actual) {
+  if (typeof actual !== 'string' || actual.length !== expected.length || !/^[0-9a-f]+$/.test(actual)) return false;
+  return crypto.timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(actual, 'hex'));
+}
+
+function callBridge(request, onStdout) {
+  return new Promise((resolve, reject) => {
+    let token;
+    let socketName;
+    try {
+      token = getBridgeToken();
+      socketName = getSocketName();
+    } catch (e) {
+      reject(e);
+      return;
+    }
+    const clientNonce = crypto.randomBytes(16).toString('hex');
+    const socket = net.createConnection({ path: '\0' + socketName });
+    let pending = '';
+    let result = null;
+    let lastOffset = 0;
+    let completed = false;
+    let authenticated = false;
+    socket.on('connect', () => {
+      socket.write(JSON.stringify({ auth: 'hello', clientNonce }) + '\n');
+    });
+    socket.setEncoding('utf8');
+    socket.on('data', (chunk) => {
+      pending += chunk;
+      let at;
+      while ((at = pending.indexOf('\n')) >= 0) {
+        const line = pending.slice(0, at);
+        pending = pending.slice(at + 1);
+        if (!line.trim()) continue;
+        let ev;
+        try {
+          ev = JSON.parse(line);
+        } catch (e) {
+          reject(new Error('Invalid bridge JSON: ' + e.message));
+          socket.destroy();
+          return;
+        }
+        if (!authenticated) {
+          if (ev.auth !== 'challenge' || typeof ev.serverNonce !== 'string' || !/^[0-9a-f]{32,64}$/.test(ev.serverNonce)) {
+            socket.destroy();
+            reject(new Error(tr('原生桥接认证失败', 'Native bridge authentication failed')));
+            return;
+          }
+          const expectedServer = hmacHex(token, 'novacode-bridge-server:' + clientNonce + ':' + ev.serverNonce);
+          if (!timingSafeHexEqual(expectedServer, ev.serverProof)) {
+            socket.destroy();
+            reject(new Error(tr('原生桥接服务端校验失败', 'Native bridge server verification failed')));
+            return;
+          }
+          const clientProof = hmacHex(token, 'novacode-bridge-client:' + clientNonce + ':' + ev.serverNonce);
+          authenticated = true;
+          socket.write(JSON.stringify({ auth: 'verify', clientProof }) + '\n' + JSON.stringify(request) + '\n');
+          continue;
+        }
+        if (ev.stdout !== undefined && onStdout) {
+          onStdout(Buffer.from(ev.stdout, 'base64'), ev.offset);
+        }
+        if (ev.offset !== undefined) lastOffset = ev.offset;
+        if (ev.result !== undefined) result = ev.result;
+        if (ev.error !== undefined) {
+          const err = new Error(ev.error);
+          err.exitCode = ev.exit || 1;
+          socket.destroy();
+          reject(err);
+          return;
+        }
+        if (ev.exit !== undefined) {
+          completed = true;
+          socket.end();
+          resolve({ exit: ev.exit, result, offset: lastOffset });
+          return;
+        }
+      }
+    });
+    socket.on('error', (err) => reject(err));
+    socket.on('close', () => {
+      if (!completed) reject(new Error('NovaCode bridge disconnected before completing the response'));
+    });
+  });
+}
+
+function parseEnvFile(filePath) {
+  const out = {};
+  const content = fs.readFileSync(filePath, 'utf8');
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eq = line.indexOf('=');
+    if (eq <= 0) continue;
+    const key = line.slice(0, eq).trim();
+    let val = line.slice(eq + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    out[key] = val;
+  }
+  return out;
+}
+
+function printServiceSummary(svc, asJson) {
+  if (asJson) {
+    console.log(JSON.stringify(svc, null, 2));
+    return;
+  }
+  const base = svc.baseUrl ? `  url=${svc.baseUrl}` : '';
+  const exitStr = svc.phase === 'exited' && svc.exit ? `  exit=${svc.exit.code}(${svc.exit.reason || ''})` : '';
+  console.log(`${svc.id}  phase=${svc.phase}  ready=${svc.ready}  pid=${svc.pid}${base}${exitStr}`);
+  if (Array.isArray(svc.access) && svc.access.length > 1) {
+    for (const ep of svc.access) {
+      console.log(`  [${ep.scope}] ${ep.url}`);
+    }
+  }
+}
+
+function needArg(args, index, flag) {
+  if (index >= args.length || args[index] === undefined) {
+    throw new Error(tr(`参数 ${flag} 缺少值`, `Missing value for ${flag}`));
+  }
+  return args[index];
+}
+
+function needInt(args, index, flag, min = 0, max = Number.MAX_SAFE_INTEGER) {
+  const raw = needArg(args, index, flag);
+  if (!/^-?\d+$/.test(raw)) {
+    throw new Error(tr(`参数 ${flag} 需要整数值：${raw}`, `Invalid integer for ${flag}: ${raw}`));
+  }
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < min || value > max) {
+    throw new Error(tr(`参数 ${flag} 数值超出范围：${raw}`, `Out-of-range integer for ${flag}: ${raw}`));
+  }
+  return value;
+}
+
+async function cmdStart(args) {
+  const req = {
+    op: 'svc.start',
+    cwd: process.cwd(),
+    backend: 'linux',
+    env: {},
+    listen: {},
+    probe: {}
+  };
+  let asJson = false;
+  let explicitWait = null;
+  const cmdArgs = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--') {
+      cmdArgs.push(...args.slice(i + 1));
+      break;
+    } else if (a === '--id') req.id = needArg(args, ++i, a);
+    else if (a === '--name') req.name = needArg(args, ++i, a);
+    else if (a === '--cwd') req.cwd = path.resolve(needArg(args, ++i, a));
+    else if (a === '--backend') req.backend = needArg(args, ++i, a);
+    else if (a === '--port') req.listen.port = needInt(args, ++i, a, 0, 65535);
+    else if (a === '--host') req.listen.host = needArg(args, ++i, a);
+    else if (a === '--lan') { req.lan = true; if (!req.listen.host) req.listen.host = '0.0.0.0'; }
+    else if (a === '--base-path') req.listen.basePath = needArg(args, ++i, a);
+    else if (a === '--probe') req.probe.type = needArg(args, ++i, a);
+    else if (a === '--probe-path') req.probe.path = needArg(args, ++i, a);
+    else if (a === '--probe-status') req.probe.okStatus = needArg(args, ++i, a);
+    else if (a === '--probe-regex') req.probe.regex = needArg(args, ++i, a);
+    else if (a === '--timeout') {
+      const t = needInt(args, ++i, a, 1);
+      req.probe.startupTimeoutMs = t;
+      req.waitTimeoutMs = t;
+    } else if (a === '--restart') req.restartPolicy = needArg(args, ++i, a);
+    else if (a === '--max-restarts') req.maxRestarts = needInt(args, ++i, a, 0);
+    else if (a === '--grace') req.gracePeriodMs = needInt(args, ++i, a, 0);
+    else if (a === '--env') {
+      const kv = needArg(args, ++i, a);
+      const eq = kv.indexOf('=');
+      if (eq <= 0) throw new Error(tr(`参数 --env 格式无效（需要 KEY=VALUE）：${kv}`, `Invalid --env format (expected KEY=VALUE): ${kv}`));
+      req.env[kv.slice(0, eq)] = kv.slice(eq + 1);
+    } else if (a === '--env-file') {
+      Object.assign(req.env, parseEnvFile(needArg(args, ++i, a)));
+    } else if (a === '--wait') explicitWait = true;
+    else if (a === '--no-wait') explicitWait = false;
+    else if (a === '--json') asJson = true;
+    else {
+      cmdArgs.push(...args.slice(i));
+      break;
+    }
+  }
+  if (cmdArgs.length === 0) {
+    throw new Error(tr('用法: novacodectl start [--id ID] [--port PORT] [--base-path /v1] [--probe http|tcp|log|none] -- <command> [args...]', 'Usage: novacodectl start [--id ID] [--port PORT] [--base-path /v1] [--probe http|tcp|log|none] -- <command> [args...]'));
+  }
+  req.args = cmdArgs;
+  req.wait = explicitWait !== null ? explicitWait : (req.listen.port !== undefined || req.probe.type !== undefined);
+  const { result } = await callBridge(req);
+  printServiceSummary(result, asJson);
+  if (req.wait && (result.phase === 'exited' || result.ready === 'no')) {
+    process.exitCode = 1;
+  }
+}
+
+async function cmdList(args) {
+  const asJson = args.includes('--json');
+  const { result } = await callBridge({ op: 'svc.list' });
+  const list = (result && result.services) || [];
+  if (asJson) {
+    console.log(JSON.stringify(list, null, 2));
+    return;
+  }
+  if (list.length === 0) {
+    console.log(tr('无托管服务', 'No managed services'));
+    return;
+  }
+  for (const svc of list) printServiceSummary(svc, false);
+}
+
+async function cmdStatus(args) {
+  const id = args.find((a) => !a.startsWith('-'));
+  const asJson = args.includes('--json');
+  if (!id) throw new Error(tr('用法: novacodectl status <id> [--json]', 'Usage: novacodectl status <id> [--json]'));
+  const { result } = await callBridge({ op: 'svc.status', id });
+  printServiceSummary(result, asJson);
+}
+
+async function cmdStop(args) {
+  let id = null;
+  let asJson = false;
+  let grace = -1;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--json') asJson = true;
+    else if (a === '--grace') grace = needInt(args, ++i, a, 0);
+    else if (!a.startsWith('-') && !id) id = a;
+  }
+  if (!id) throw new Error(tr('用法: novacodectl stop <id> [--grace ms] [--json]', 'Usage: novacodectl stop <id> [--grace ms] [--json]'));
+  const { result } = await callBridge({ op: 'svc.stop', id, gracePeriodMs: grace });
+  printServiceSummary(result, asJson);
+}
+
+async function cmdWait(args) {
+  let id = null;
+  let asJson = false;
+  let waitFor = 'ready';
+  let timeoutMs = 60000;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--json') asJson = true;
+    else if (a === '--for') waitFor = needArg(args, ++i, a);
+    else if (a === '--timeout') timeoutMs = needInt(args, ++i, a, 1);
+    else if (!a.startsWith('-') && !id) id = a;
+  }
+  if (!id) throw new Error(tr('用法: novacodectl wait <id> [--for ready|exited] [--timeout ms] [--json]', 'Usage: novacodectl wait <id> [--for ready|exited] [--timeout ms] [--json]'));
+  const { result } = await callBridge({ op: 'svc.wait', id, waitFor, timeoutMs });
+  printServiceSummary(result, asJson);
+  if (!result.waitSatisfied) process.exitCode = 1;
+}
+
+async function cmdLogs(args) {
+  let id = null;
+  let follow = false;
+  let tail = 0;
+  let offset = 0;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '-f' || a === '--follow') follow = true;
+    else if (a === '--tail') tail = needInt(args, ++i, a, 0);
+    else if (a === '--offset') offset = needInt(args, ++i, a, 0);
+    else if (!a.startsWith('-') && !id) id = a;
+  }
+  if (!id) throw new Error(tr('用法: novacodectl logs <id> [-f|--follow] [--tail bytes] [--offset bytes]', 'Usage: novacodectl logs <id> [-f|--follow] [--tail bytes] [--offset bytes]'));
+  await callBridge({ op: 'svc.logs', id, follow, tail, offset }, (buf) => {
+    process.stdout.write(buf);
+  });
+}
+
+async function cmdOpen(args) {
+  const target = args.find((a) => !a.startsWith('-'));
+  if (!target) throw new Error(tr('用法: novacodectl open <id|url>', 'Usage: novacodectl open <id|url>'));
+  const { result } = await callBridge({ op: 'svc.open', target });
+  console.log('Opened:', result.opened);
+}
+
+async function testLoopbackSelfConnect() {
+  return new Promise((resolve) => {
+    const srv = net.createServer((c) => c.end('ok'));
+    srv.on('error', (e) => resolve({ ok: false, error: e.message }));
+    srv.listen(0, '127.0.0.1', () => {
+      const port = srv.address().port;
+      const t0 = Date.now();
+      const client = net.createConnection({ host: '127.0.0.1', port, timeout: 1500 }, () => {
+        client.end();
+        srv.close(() => resolve({ ok: true, latencyMs: Date.now() - t0 }));
+      });
+      client.on('timeout', () => {
+        client.destroy();
+        srv.close(() => resolve({ ok: false, error: 'loopback_timeout (possible OEM background firewall/Hans freeze)' }));
+      });
+      client.on('error', (e) => {
+        client.destroy();
+        srv.close(() => resolve({ ok: false, error: e.message }));
+      });
+    });
+  });
+}
+
+async function cmdDoctor(args) {
+  const asJson = args.includes('--json');
+  const { result: hostNet } = await callBridge({ op: 'svc.netinfo' });
+  let resolvLines = [];
+  try {
+    resolvLines = fs.readFileSync('/etc/resolv.conf', 'utf8')
+      .split(/\r?\n/)
+      .filter((l) => l.startsWith('nameserver '))
+      .map((l) => l.replace('nameserver ', '').trim());
+  } catch {}
+  const caFile = '/etc/ssl/certs/ca-certificates.crt';
+  const caExists = fs.existsSync(caFile);
+  const loopback = await testLoopbackSelfConnect();
+  let pnpmImportMethod = 'default';
+  try {
+    const cfg = fs.readFileSync('/root/.config/pnpm/config.yaml', 'utf8');
+    const m = cfg.match(/packageImportMethod:\s*(\S+)/);
+    if (m) pnpmImportMethod = m[1];
+  } catch {}
+  const report = {
+    uid: hostNet.uid,
+    loopback,
+    resolvConf: resolvLines,
+    cAresServers: dns.getServers(),
+    hostDnsServers: hostNet.dnsServers || [],
+    lanIpv4: hostNet.lanIpv4 || [],
+    caBundle: { path: caFile, exists: caExists },
+    env: {
+      NO_PROXY: process.env.NO_PROXY || '',
+      HTTP_PROXY: process.env.HTTP_PROXY || '',
+      HTTPS_PROXY: process.env.HTTPS_PROXY || '',
+      pnpmImportMethod
+    }
+  };
+  if (asJson) {
+    console.log(JSON.stringify(report, null, 2));
+  } else {
+    console.log(`UID: ${report.uid}`);
+    console.log(`Loopback 127.0.0.1: ${loopback.ok ? 'OK (' + loopback.latencyMs + 'ms)' : 'FAIL - ' + loopback.error}`);
+    console.log(`DNS (/etc/resolv.conf): ${resolvLines.join(', ') || 'none'}`);
+    console.log(`LAN IPv4: ${report.lanIpv4.join(', ') || 'none'}`);
+    console.log(`CA Bundle (${caFile}): ${caExists ? 'OK' : 'MISSING'}`);
+    console.log(`NO_PROXY: ${report.env.NO_PROXY}`);
+    console.log(`pnpm import method: ${report.env.pnpmImportMethod}`);
+  }
+  if (!loopback.ok) process.exitCode = 1;
+}
+
+async function main() {
+  const sub = process.argv[2];
+  const rest = process.argv.slice(3);
+  switch (sub) {
+    case 'start': return await cmdStart(rest);
+    case 'list':
+    case 'ls': return await cmdList(rest);
+    case 'status': return await cmdStatus(rest);
+    case 'stop': return await cmdStop(rest);
+    case 'wait': return await cmdWait(rest);
+    case 'logs': return await cmdLogs(rest);
+    case 'open': return await cmdOpen(rest);
+    case 'doctor': return await cmdDoctor(rest);
+    default:
+      console.log([
+        tr('用法: novacodectl <command> [options]', 'Usage: novacodectl <command> [options]'),
+        '  start [--id ID] [--port PORT] [--lan] [--base-path /v1] [--probe http|tcp|log|none] -- <cmd> [args...]',
+        '  list [--json]',
+        '  status <id> [--json]',
+        '  logs <id> [-f|--follow] [--tail bytes]',
+        '  stop <id> [--grace ms]',
+        '  wait <id> [--for ready|exited] [--timeout ms]',
+        '  open <id|url>',
+        '  doctor [net] [--json]'
+      ].join('\n'));
+      if (sub && sub !== '--help' && sub !== '-h') process.exitCode = 1;
+  }
+}
+
+main().catch((err) => {
+  process.stderr.write((err && err.message ? err.message : String(err)) + '\n');
+  process.exitCode = (err && err.exitCode) || 1;
+});

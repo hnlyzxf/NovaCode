@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <application>
+        <activity android:name="com.novacode.ai.root.MainActivity" android:exported="false" android:windowSoftInputMode="stateAlwaysHidden|adjustResize" android:configChanges="orientation|screenSize|keyboardHidden">
+            </activity>
+        <service android:name="com.novacode.ai.root.ShellService" android:exported="false" />
+    </application>
+</manifest>

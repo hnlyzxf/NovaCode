@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>NovaCode · 模型与扩展配置</title><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><span class="brand">✦ NovaCode</span><span>Code Beyond Limits.</span><button id="refresh">刷新</button></header>
+<main>
+  <aside><h2>模型与扩展</h2><p>本机 CLI 配置管理</p><label>CLI<select id="cli"><option value="claude">Claude Code</option><option value="codex">Codex</option><option value="gemini">Gemini CLI</option><option value="opencode">OpenCode</option></select></label>
+  <nav><button data-tab="clis">CLI 安装与升级</button><button data-tab="providers" class="selected">供应商</button><button data-tab="accounts">官方账号</button><button data-tab="resources">MCP · 提示词 · Skills</button><button data-tab="backups">备份与恢复</button></nav>
+  <div class="transfer"><button id="import">导入配置</button><button id="export">导出配置</button><input type="file" id="import-file" accept="application/json,.json" hidden></div>
+  <small>配置将在 CLI 下次启动时生效。切换前先结束当前任务。</small></aside>
+  <section><div class="heading"><div><h1 id="title">供应商</h1><p id="subtitle">统一管理地址、模型和 API Key</p></div><button id="add" class="primary">添加供应商</button><button id="current">读取现有配置</button></div>
+    <p id="status" role="status" aria-live="polite"></p><div id="entries"></div>
+    <p class="note">所有修改自动备份。用量统计可在 Android 会话侧栏查看。当前支持直连配置；代理协议转换、自动故障转移和云同步尚未实现。</p>
+  </section>
+</main>
+<dialog id="editor"><form id="entry-form"><h2 id="editor-title">编辑供应商</h2><label>名称<input name="name" required maxlength="80"></label>
+  <label id="kind-row">类型<select name="kind"><option value="mcp">MCP</option><option value="prompt">提示词</option><option value="skill">Skill</option></select></label>
+  <div id="provider-fields"><label>认证方式<select name="authMode"><option value="api">自定义 API</option><option value="official">官方账号</option></select></label>
+    <div id="api-fields"><label>模型发现协议<select name="protocol"><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="gemini">Gemini</option></select></label><label>Base URL<input name="baseUrl" type="url"></label><label>模型 ID<input name="model" list="model-options"></label><datalist id="model-options"></datalist><label>API Key<input name="apiKey" type="password" autocomplete="off" placeholder="编辑时留空保留原 Key"></label><button type="button" id="fetch-models">获取模型列表</button><p id="model-status" role="status"></p></div>
+    <p id="official-hint" hidden>使用对应 CLI 的官方账号凭据。保存并启用后，在官方账号页面登录。</p></div>
+  <label id="content-row">MCP JSON / Markdown<textarea name="content" rows="10" placeholder='{"command":"npx","args":["-y","your-mcp-server"]}'></textarea></label>
+  <p id="editor-error" role="alert"></p><div class="actions"><button type="button" id="cancel">取消</button><button class="primary" type="submit">保存</button></div></form></dialog>
+<dialog id="cli-log"><h2>CLI 操作日志</h2><p id="cli-log-status"></p><pre id="cli-log-output"></pre><div class="actions"><button id="cli-retry">重试</button><button id="cli-log-close">关闭</button></div></dialog>
+<dialog id="skill-import"><form id="skill-form"><h2>从仓库导入 Skill</h2><label>公开 Git HTTPS 地址<input name="repository" type="url" required></label><label>SKILL.md 所在目录<input name="path"></label><label>分支、标签或提交<input name="ref" value="HEAD"></label><label>名称（可选）<input name="name"></label><p id="skill-error" role="alert"></p><div class="actions"><button type="button" id="skill-cancel">取消</button><button type="submit" class="primary">导入</button></div></form></dialog>
+<script src="/app.js"></script>
+</body></html>

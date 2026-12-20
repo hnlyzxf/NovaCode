@@ -1,0 +1,27 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT" />
+            <data android:mimeType="text/plain" />
+        </intent>
+        <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
+    </queries>
+    <application android:name="com.novacode.ai.NovaCodeApplication" android:enableOnBackInvokedCallback="true" android:networkSecurityConfig="@xml/agent_network_security" android:appComponentFactory="com.novacode.ai.runtime.NovaCodeAppComponentFactory" tools:replace="android:appComponentFactory" android:label="@string/app_name" android:theme="@style/AppTheme" android:icon="@mipmap/novacode_launcher" android:roundIcon="@mipmap/novacode_launcher" android:allowBackup="false" android:dataExtractionRules="@xml/agent_data_extraction" android:extractNativeLibs="true" android:hardwareAccelerated="true" android:supportsRtl="true" android:localeConfig="@xml/locales_config">
+        <provider android:name="com.novacode.ai.runtime.TerminalArtifactProvider" android:authorities="${applicationId}.terminal-files" android:exported="false" android:grantUriPermissions="true"/>
+        <provider android:name="com.novacode.ai.camera.PhotoCaptureProvider" android:authorities="${applicationId}.capture-files" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/photo_capture_paths" />
+        </provider>
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.apk-updates" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/apk_update_paths" />
+        </provider>
+        <activity android:name="com.novacode.ai.MainActivity" android:enableOnBackInvokedCallback="true" android:exported="true" android:windowSoftInputMode="adjustResize">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity>
+        <activity android:name="com.novacode.ai.browser.BrowserActivity" android:enableOnBackInvokedCallback="true" android:exported="false" android:windowSoftInputMode="adjustResize"/>
+        <activity android:name="com.novacode.ai.root.MainActivity" android:enableOnBackInvokedCallback="true" android:process=":root" android:theme="@style/RootTerminalTheme"/>
+        <service android:name="com.novacode.ai.root.ShellService" android:process=":root"/>
+        <receiver android:name="com.novacode.ai.session.SessionWakeReceiver" android:exported="true" android:permission="android.permission.DUMP"/>
+    </application>
+</manifest>
