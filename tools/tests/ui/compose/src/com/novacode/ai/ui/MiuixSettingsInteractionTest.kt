@@ -48,7 +48,7 @@ class MiuixSettingsInteractionTest {
     private fun show(access: Access, dark: Boolean, page: String = "main") {
         rule.setContent {
             NovaCodeTheme(darkTheme = dark) {
-                SettingsScreen(setOf("Codex"), { _, _ -> }, {}, initialPage = page,
+                SettingsScreen(setOf("Claude Code", "Codex"), { _, _ -> }, {}, initialPage = page,
                     cliAccess = access, switchAccess = access)
             }
         }
@@ -62,7 +62,7 @@ class MiuixSettingsInteractionTest {
         rule.onNodeWithText("安装 Codex？").assertExists()
         rule.onNodeWithText("取消").performClick()
         rule.onNodeWithTag("settings-back").performClick()
-        rule.onNodeWithText("模型与扩展配置").assertExists()
+        rule.onNodeWithText("供应商与扩展").assertExists()
         rule.runOnIdle {
             assertEquals(listOf("/switch/clis"), access.calls.map { it.first })
             assertTrue(access.calls.all { it.second == null })
