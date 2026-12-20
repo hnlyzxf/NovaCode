@@ -143,8 +143,8 @@ class ProcessStatusInteractionTest {
     }
 
     @Test fun completedDotIsNeutralAndDistinctFromRunning() {
-        val light = processRowPalette(androidx.compose.material3.lightColorScheme())
-        val dark = processRowPalette(androidx.compose.material3.darkColorScheme())
+        val light = processRowPalette(com.novacode.ai.core.design.lightAppColorScheme())
+        val dark = processRowPalette(com.novacode.ai.core.design.darkAppColorScheme())
         assertEquals(androidx.compose.ui.graphics.Color(0xFFB4B2AB), light.completedDot)
         assertEquals(androidx.compose.ui.graphics.Color(0xFF5E5D58), dark.completedDot)
         assertNotEquals(light.activeDot, light.completedDot)

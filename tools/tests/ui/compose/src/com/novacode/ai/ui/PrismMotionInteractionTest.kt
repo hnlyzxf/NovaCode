@@ -15,11 +15,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import com.novacode.ai.core.design.AppDrawerSheet
 import com.novacode.ai.core.design.AppNavigationDrawer
-import androidx.compose.material3.DrawerValue
+import com.novacode.ai.core.design.AppDrawerValue
 import com.novacode.ai.core.design.FilledIconButton
 import com.novacode.ai.core.design.AppTheme
 import top.yukonga.miuix.kmp.basic.Text
-import androidx.compose.material3.rememberDrawerState
+import com.novacode.ai.core.design.rememberAppDrawerState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
@@ -202,7 +202,7 @@ class PrismMotionInteractionTest {
         var drawerCount = 0
         rule.setContent {
             AppTheme {
-                val drawer = rememberDrawerState(DrawerValue.Closed)
+                val drawer = rememberAppDrawerState(AppDrawerValue.Closed)
                 drawerOpen = drawer.isOpen
                 CompositionLocalProvider(LocalDrawerOpen provides drawer.isOpen) {
                     AppNavigationDrawer(
