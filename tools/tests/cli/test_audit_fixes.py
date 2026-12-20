@@ -280,11 +280,14 @@ class AuditFixesTest(unittest.TestCase):
                 "c1.destroy();"
                 "const c2=net.createConnection(sock);"
                 "await new Promise(r=>c2.once('connect',r));"
-                "let closed=false;c2.on('close',()=>{closed=true;});c2.on('error',()=>{});"
+                "const closedPromise=new Promise((resolve,reject)=>{"
+                "const t=setTimeout(()=>reject(Error('oversized line not destroyed')),3000);"
+                "c2.on('close',()=>{clearTimeout(t);resolve();});"
+                "});"
+                "c2.on('error',()=>{});"
                 "const chunk=Buffer.alloc(1024*1024,0x61);"
                 "for(let i=0;i<34;i++){if(c2.destroyed)break;c2.write(chunk);}"
-                "await new Promise(r=>setTimeout(r,150));"
-                "if(!closed)throw Error('oversized line not destroyed');"
+                "await closedPromise;"
                 "srv.detach();"
             )
             subprocess.run(["node", "--input-type=module", "-e", script], check=True, timeout=15)
