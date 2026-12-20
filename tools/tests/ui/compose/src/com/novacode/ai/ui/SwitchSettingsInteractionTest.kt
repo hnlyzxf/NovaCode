@@ -58,7 +58,7 @@ class SwitchSettingsInteractionTest {
         rule.setContent {
             AppTheme {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    SwitchSettingsContent("noroot", access)
+                    SwitchSettingsContent("noroot", access, enabledClis = setOf("Claude Code", "Codex", "OpenCode"))
                 }
             }
         }
