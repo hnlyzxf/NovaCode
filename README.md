@@ -228,7 +228,7 @@ python3 tools/build-linux.py
 
 ## 致谢
 
-感谢 [NovaCode](https://github.com/modao7067/luma) 作者 modao7067 及贡献者提供的项目基础，NovaCode 基于其 v1.2.2（`e7e7ce7`）继续开发；配置管理的交互设计参考了 [CC Switch](https://github.com/farion1231/cc-switch)。
+感谢 [Luma](https://github.com/modao7067/luma) 作者 modao7067 及贡献者提供的项目基础，NovaCode 基于其 v1.2.2（`e7e7ce7`）继续开发；配置管理的交互设计参考了 [CC Switch](https://github.com/farion1231/cc-switch)。
 
 感谢 Termux、Termix、Ghostty、PRoot、Debian、Maple Mono、compose-miuix-ui 及 Android、Kotlin 社区。组件来源与许可证见 [第三方组件声明](THIRD_PARTY_NOTICES.md)。
 

@@ -228,7 +228,7 @@ Please avoid disclosing unpatched security vulnerabilities in public Issues; rep
 
 ## Acknowledgements
 
-Thanks to modao7067 and contributors to [NovaCode](https://github.com/modao7067/luma), on whose v1.2.2 (`e7e7ce7`) this project builds. The configuration manager UX was inspired by [CC Switch](https://github.com/farion1231/cc-switch).
+Thanks to modao7067 and contributors to [Luma](https://github.com/modao7067/luma), on whose v1.2.2 (`e7e7ce7`) this project builds. The configuration manager UX was inspired by [CC Switch](https://github.com/farion1231/cc-switch).
 
 Thanks also to Termux, Termix, Ghostty, PRoot, Debian, Maple Mono, compose-miuix-ui, and the Android and Kotlin communities. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for component sources and licenses.
 
