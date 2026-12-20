@@ -110,7 +110,7 @@ class CliToolsSettingsInteractionTest {
     @Test fun externalInstallHasManagedCopyActionAndNoEnabledUninstall() {
         val access = Access()
         show(access)
-        rule.onNodeWithTag("cli-uninstall-opencode").assertIsNotEnabled()
+        rule.onNodeWithTag("cli-uninstall-opencode").assertDoesNotExist()
         rule.runOnIdle { assertTrue(access.calls.all { it.second == null }) }
         rule.onNodeWithTag("cli-install-opencode").performScrollTo().performClick()
         rule.onNodeWithText("安装 OpenCode？").assertExists()
