@@ -672,8 +672,6 @@ internal fun rememberConversationTailFollow(
     val readImeBottomPx = remember(imeInsets, density, latestImeBottomPx) {
         { latestImeBottomPx.value ?: imeInsets.getBottom(density) }
     }
-    // Observe pixel changes outside composition; only arming/disarming the alignment
-    // needs to restart the effect below, rather than rebuilding chat rows every frame.
     LaunchedEffect(list, navigation, imeAlignment, ready, readImeBottomPx, dropTolerancePx) {
         snapshotFlow { readImeBottomPx() }.collect { imeBottomPx ->
             if (imeBottomPx <= 0) {

@@ -1133,7 +1133,6 @@ public final class ShellService extends Service {
         final String stateDir = new java.io.File(context.getFilesDir(), "root-chroot").getAbsolutePath();
         final String nsPidFile = stateDir + "/ns.pid";
         final String qNsPid = "'" + nsPidFile.replace("'", "'\\''") + "'";
-        // Match only this app's UID-scoped root-keeper, novacode_vtd, and chroot mount namespace processes.
         final String script =
             "tb() { if [ -x /system/bin/toybox ]; then /system/bin/toybox \"$@\"; else \"$@\"; fi; }; "
             + "proc_stamp() { "

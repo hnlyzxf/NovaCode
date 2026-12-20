@@ -213,7 +213,6 @@ internal fun SettingsToggleItem(
 
 @Composable
 internal fun SettingsGroupDivider() {
-    // Authentic MIUIX grouped cards rely on row padding without internal divider lines.
 }
 
 @Composable

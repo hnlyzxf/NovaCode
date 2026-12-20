@@ -46,7 +46,6 @@ internal object SwitchConfigurationCache {
         snapshotVersion++
     }
 
-    /** Local private fallback store for provider API keys and model lists (used for Android OkHttp model discovery & instant ModelMenu sync). */
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences("novacode_switch_local", Context.MODE_PRIVATE)
 
@@ -87,7 +86,6 @@ internal object SwitchConfigurationCache {
         snapshotVersion++
     }
 
-    /** Only the active provider is written to CLI configuration. */
     fun configuredModelsForCli(environment: String, cliDisplayName: String, context: Context? = null): List<String> {
         val state = peek(environment, "/switch/state") ?: return emptyList()
         val switchId = CliCatalog.switchIdForCatalog(cliDisplayName)
@@ -190,7 +188,6 @@ internal class AndroidSwitchConfigurationAccess(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (io: IOException) {
-            // Reconnect once if the cached endpoint restarted or dropped the socket.
             SwitchConfigurationCache.clearConnection(environment)
             val refreshed = SwitchConfigurationCache.getOrConnect(runtime, environment)
             refreshed.call(path, body)

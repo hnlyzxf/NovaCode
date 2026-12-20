@@ -104,7 +104,6 @@ internal object AppUpdater {
                             val asset = assets.optJSONObject(i) ?: continue
                             val name = asset.optString("name")
                             if (name.endsWith(".apk", ignoreCase = true)) {
-                                // Prefer arm64-v8a APK if multiple APKs exist
                                 val isArm64 = name.contains("arm64", ignoreCase = true)
                                 if (apkUrl == null || isArm64) {
                                     apkName = name
@@ -151,7 +150,6 @@ internal object AppUpdater {
     ): File = withContext(Dispatchers.IO) {
         val url = release.apkUrl ?: throw IOException(tr("该版本未提供 APK 下载附件", "No APK asset found in this release"))
         val dir = File(context.cacheDir, "apk-updates").apply { mkdirs() }
-        // Clean previous cached APKs
         dir.listFiles()?.forEach { old -> if (old.isFile) old.delete() }
         val safeName = (release.apkName ?: "novacode-${release.version}.apk")
             .replace(Regex("[^a-zA-Z0-9._-]"), "_")
@@ -197,7 +195,6 @@ internal object AppUpdater {
         target
     }
 
-    /** Returns true if installer launched, false if user was sent to grant install permission. */
     fun installApk(context: Context, apkFile: File): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
             val permIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {

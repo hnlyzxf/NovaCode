@@ -24,10 +24,14 @@ assert "api project(':shared:terminal-emulator')" in (R/'shared/terminal-view/bu
 for product in ['android']:
  app=ET.parse(R/f'apps/{product}/app/src/main/AndroidManifest.xml').find('application')
  providers=app.findall('provider')
- assert len(providers)==2
+ assert len(providers)==3
  if True:
   terminal_name='com.novacode.ai.runtime.TerminalArtifactProvider'
-  expected={terminal_name:'${applicationId}.terminal-files','com.novacode.ai.camera.PhotoCaptureProvider':'${applicationId}.capture-files'}
+  expected={
+   terminal_name:'${applicationId}.terminal-files',
+   'com.novacode.ai.camera.PhotoCaptureProvider':'${applicationId}.capture-files',
+   'androidx.core.content.FileProvider':'${applicationId}.apk-updates',
+  }
   assert {x.get(A+'name'):x.get(A+'authorities') for x in providers}==expected
   for provider in providers:
    assert provider.get(A+'exported')=='false' and provider.get(A+'grantUriPermissions')=='true'
@@ -35,6 +39,9 @@ for product in ['android']:
   capture=next(x for x in providers if x.get(A+'name')=='com.novacode.ai.camera.PhotoCaptureProvider')
   metadata=capture.findall('meta-data')
   assert len(metadata)==1 and metadata[0].attrib=={A+'name':'android.support.FILE_PROVIDER_PATHS',A+'resource':'@xml/photo_capture_paths'}
+  updates=next(x for x in providers if x.get(A+'name')=='androidx.core.content.FileProvider')
+  update_meta=updates.findall('meta-data')
+  assert len(update_meta)==1 and update_meta[0].attrib=={A+'name':'android.support.FILE_PROVIDER_PATHS',A+'resource':'@xml/apk_update_paths'}
   assert len(next(x for x in providers if x.get(A+'name')==terminal_name))==0
   manifest=ET.parse(R/f'apps/{product}/app/src/main/AndroidManifest.xml').getroot()
   assert not {x.get(A+'name') for x in manifest.findall('uses-permission')} & {'android.permission.CAMERA','android.permission.MANAGE_EXTERNAL_STORAGE','android.permission.QUERY_ALL_PACKAGES'}

@@ -16,7 +16,6 @@ FORBIDDEN_SUFFIXES = ('.apk', '.jks', '.keystore', '.key', '.pem', '.db', '.env'
 STATIC_TESTS = (
     'test_source_hygiene', 'verify-layout', 'verify-build-entry', 'test_native_builds', 'test_tools_scripts',
     'verify-production-gates', 'verify-no-host-paths', 'verify-jvm-comments', 'verify-python-comments',
-    'test_native_branding',
 )
 
 

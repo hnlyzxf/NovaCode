@@ -65,7 +65,6 @@ internal fun ColumnScope.AccountsSettingsContent(
             finally { busy = false }
         }
     }
-    // Always fetch once on open to revalidate stale cache (or load initial state).
     LaunchedEffect(access) {
         try {
             state = access.call("/switch/accounts")
@@ -73,7 +72,6 @@ internal fun ColumnScope.AccountsSettingsContent(
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (failure: Exception) { error = failure.message }
     }
-    // Only poll when an interactive login job is actively running.
     LaunchedEffect(access, hasRunningJob) {
         if (!hasRunningJob) return@LaunchedEffect
         while (isActive) {

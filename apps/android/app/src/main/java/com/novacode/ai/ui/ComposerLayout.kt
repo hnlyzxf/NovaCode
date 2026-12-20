@@ -22,7 +22,6 @@ internal fun rememberComposerImeVisible(): Boolean {
     return visible
 }
 
-// Read the animation in measurement so each frame does not recompose the conversation.
 internal fun Modifier.composerAnimatedWidth(width: State<Float>): Modifier = layout { measurable, constraints ->
     if (!constraints.hasBoundedWidth) {
         val placeable = measurable.measure(constraints)
