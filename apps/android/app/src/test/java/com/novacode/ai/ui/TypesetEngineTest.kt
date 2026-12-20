@@ -63,7 +63,7 @@ class TypesetEngineTest {
     private val measurer = FixedMetricMeasurer()
 
     @Test fun justifiedCjkLatinParagraphAlignsNonFinalLinesFlushToRightEdge() {
-        val text = "相比 Telari（macOS 宽屏、静态文章），NovaCode 是手机窄屏对话客户端，需要在有限宽度里把中英文混排、标点挤压和换行平衡同时做好，才能让段落边缘像书本一样齐整。"
+        val text = "相比 Telari（macOS 宽屏、静态文章），Nova 是手机窄屏对话客户端，需要在有限宽度里把中英文混排、标点挤压和换行平衡同时做好，才能让段落边缘像书本一样齐整。"
         val width = 320f
         val layout = TypesetEngine.layout(
             text = text,
